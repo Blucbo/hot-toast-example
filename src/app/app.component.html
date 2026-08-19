@@ -1,0 +1,124 @@
+<div class="demo-container">
+  <header class="demo-header">
+    <h1>🔥 &#64;ngxpert/hot-toast Bug Reproduction</h1>
+    <p class="version-badge">hot-toast 3.1.2 · Angular 18</p>
+    <p class="subtitle">
+      Demonstrates two bugs in
+      <a href="https://github.com/ngxpert/hot-toast" target="_blank" rel="noopener">
+        &#64;ngxpert/hot-toast
+      </a>
+      — both verified against <code>main</code> (6.4.1) as well.
+    </p>
+  </header>
+
+  <!-- ═══════════ BUG 1 ═══════════ -->
+  <section class="bug-section">
+    <div class="bug-header">
+      <span class="bug-number">Bug 1</span>
+      <h2><code>addToast()</code> crash leaves <code>HotToastRef</code> without <code>dispose</code></h2>
+    </div>
+
+    <div class="bug-description">
+      <p>
+        Creating more toasts than <code>visibleToasts</code> (default&nbsp;5) in a single
+        tick causes <code>closeToast()</code> to throw because
+        <code>&#64;ViewChildren</code> hasn't resolved yet. The error aborts
+        <code>addToast()</code> before it assigns <code>dispose</code>, leaving a
+        half-initialised ref.
+      </p>
+      <p>
+        <strong>Expected:</strong> no error; excess toasts are queued or silently skipped.<br>
+        <strong>Actual:</strong> <code>TypeError: Cannot read properties of undefined (reading 'find')</code>
+        and later <code>this._dispose is not a function</code>.
+      </p>
+    </div>
+
+    <div class="bug-actions">
+      <button
+        class="btn btn-danger"
+        (click)="reproduceBug1()"
+        [disabled]="bug1Running"
+      >
+        {{ bug1Running ? '⏳ Running…' : '💥 Reproduce Bug 1: Batch 10 Toasts' }}
+      </button>
+      <button class="btn btn-secondary" (click)="clearErrors()" [disabled]="errors.length === 0">
+        Clear Error Log
+      </button>
+    </div>
+
+    <div class="log-panel" *ngIf="errors.length > 0">
+      <h3>🚨 Captured Errors ({{ errors.length }})</h3>
+      <div class="log-entry error" *ngFor="let err of errors; let i = index">
+        <span class="log-index">#{{ i + 1 }}</span>
+        <span class="log-time">{{ err.timestamp | date:'HH:mm:ss.SSS' }}</span>
+        <code class="log-message">{{ err.message }}</code>
+      </div>
+    </div>
+
+    <div class="log-panel success" *ngIf="errors.length === 0 && bug1Running === false">
+      <p>👆 Click the button above to reproduce. Errors will appear here.</p>
+    </div>
+  </section>
+
+  <!-- ═══════════ BUG 2 ═══════════ -->
+  <section class="bug-section">
+    <div class="bug-header">
+      <span class="bug-number">Bug 2</span>
+      <h2>Eviction reports <code>dismissedByAction: true</code></h2>
+    </div>
+
+    <div class="bug-description">
+      <p>
+        When the <code>visibleToasts</code> limit causes excess toasts to be evicted,
+        <code>afterClosed</code> emits <code>{{ '{' }} dismissedByAction: true {{ '}' }}</code> — identical to a
+        user clicking a Cancel/Close button. Any app that uses
+        <code>dismissedByAction</code> as an undo/cancel signal will silently treat
+        evicted toasts as user-cancelled.
+      </p>
+      <p>
+        <strong>Expected:</strong> eviction → <code>dismissedByAction: false</code> (or a distinct reason).<br>
+        <strong>Actual:</strong> eviction → <code>dismissedByAction: true</code>.
+      </p>
+    </div>
+
+    <div class="bug-actions">
+      <button
+        class="btn btn-warning"
+        (click)="reproduceBug2()"
+        [disabled]="bug2Running"
+      >
+        {{ bug2Running ? '⏳ Running…' : '⚠️ Reproduce Bug 2: Eviction vs Dismiss' }}
+      </button>
+      <button class="btn btn-secondary" (click)="clearAfterClosedLog()" [disabled]="afterClosedLog.length === 0">
+        Clear Log
+      </button>
+    </div>
+
+    <div class="log-panel" *ngIf="afterClosedLog.length > 0">
+      <h3>📋 afterClosed Events ({{ afterClosedLog.length }})</h3>
+      <div
+        class="log-entry"
+        [class.error]="entry.dismissedByAction"
+        [class.ok]="!entry.dismissedByAction"
+        *ngFor="let entry of afterClosedLog; let i = index"
+      >
+        <span class="log-index">{{ entry.id }}</span>
+        <code class="log-message">{{ entry.source }}</code>
+      </div>
+    </div>
+
+    <div class="log-panel success" *ngIf="afterClosedLog.length === 0 && bug2Running === false">
+      <p>👆 Click the button above. When excess toasts (#1–#3) are automatically evicted, their <code>afterClosed</code> events will appear here in real-time.</p>
+    </div>
+  </section>
+
+  <!-- ═══════════ FOOTER ═══════════ -->
+  <footer class="demo-footer">
+    <p>
+      <strong>Root cause:</strong> <code>addToast()</code> registers the ref first and assigns
+      <code>dispose</code> last, with a call that can throw in between. See
+      <a href="https://github.com/ngxpert/hot-toast" target="_blank" rel="noopener">issue</a>
+      for full analysis and suggested fix.
+    </p>
+  </footer>
+</div>
